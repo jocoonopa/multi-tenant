@@ -49,7 +49,7 @@ class FreshCommandTest extends DatabaseCommand
     {
         config(['tenancy.db.tenant-seed-class' => SampleSeeder::class]);
 
-        $command = $this->app->make(FreshCommand::class);
+        $command = new FreshCommand($this->app['migrator'], $this->app['events']);
 
         $this->assertEquals(SampleSeeder::class, $command->getDefinition()->getOption('seeder')->getDefault());
     }
