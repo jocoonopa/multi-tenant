@@ -35,6 +35,28 @@ class FreshCommandTest extends DatabaseCommand
     /**
      * @test
      */
+    public function defines_website_id_option()
+    {
+        $definition = $this->app->make(FreshCommand::class)->getDefinition();
+
+        $this->assertTrue($definition->hasOption('website_id'));
+    }
+
+    /**
+     * @test
+     */
+    public function uses_configured_seed_class_as_seeder_default()
+    {
+        config(['tenancy.db.tenant-seed-class' => SampleSeeder::class]);
+
+        $command = $this->app->make(FreshCommand::class);
+
+        $this->assertEquals(SampleSeeder::class, $command->getDefinition()->getOption('seeder')->getDefault());
+    }
+
+    /**
+     * @test
+     */
     public function runs_fresh_on_tenants()
     {
         $this->migrateAndTest('migrate:fresh', function (Website $website) {

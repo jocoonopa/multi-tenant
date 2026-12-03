@@ -35,6 +35,11 @@ trait MutatesSeedCommands
         parent::__construct($resolver);
 
         $this->setName('tenancy:' . $this->getName());
+        $this->specifyParameters();
+
+        if ($seedClass = config('tenancy.db.tenant-seed-class', false)) {
+            $this->getDefinition()->getOption('class')->setDefault($seedClass);
+        }
 
         $this->websites = app(WebsiteRepository::class);
         $this->connection = app(Connection::class);
@@ -59,16 +64,8 @@ trait MutatesSeedCommands
      */
     protected function getOptions()
     {
-        foreach ($options = parent::getOptions() as $i => $option) {
-            if ($option[0] === 'class') {
-                $option[4] = config('tenancy.db.tenant-seed-class', false) ?: $option[4];
-
-                $options[$i] = $option;
-            }
-        }
-
-        return array_merge($options, [
+        return [
             $this->addWebsiteOption()
-        ]);
+        ];
     }
 }

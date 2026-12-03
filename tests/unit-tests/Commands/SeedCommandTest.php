@@ -36,6 +36,29 @@ class SeedCommandTest extends DatabaseCommand
     /**
      * @test
      */
+    public function defines_website_id_option()
+    {
+        $definition = $this->app->make(SeedCommand::class)->getDefinition();
+
+        $this->assertTrue($definition->hasOption('website_id'));
+        $this->assertTrue($definition->getOption('website_id')->isArray());
+    }
+
+    /**
+     * @test
+     */
+    public function uses_configured_seed_class_as_class_default()
+    {
+        config(['tenancy.db.tenant-seed-class' => SampleSeeder::class]);
+
+        $command = new SeedCommand($this->app['db']);
+
+        $this->assertEquals(SampleSeeder::class, $command->getDefinition()->getOption('class')->getDefault());
+    }
+
+    /**
+     * @test
+     */
     public function runs_seed_on_one_tenant()
     {
         /** @var Website $otherWebsite */

@@ -16,11 +16,22 @@ namespace Hyn\Tenancy\Database\Console\Migrations;
 
 use Hyn\Tenancy\Contracts\Website;
 use Hyn\Tenancy\Traits\MutatesMigrationCommands;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Console\Migrations\FreshCommand as BaseCommand;
+use Illuminate\Database\Migrations\Migrator;
 
 class FreshCommand extends BaseCommand
 {
-    use MutatesMigrationCommands;
+    use MutatesMigrationCommands {
+        __construct as private constructMutatesMigrationCommands;
+    }
+
+    public function __construct(Migrator $migrator, Dispatcher $dispatcher)
+    {
+        $this->constructMutatesMigrationCommands($migrator, $dispatcher);
+
+        $this->getDefinition()->getOption('seeder')->setDefault(config('tenancy.db.tenant-seed-class', null));
+    }
 
     /**
      * Execute the console command
@@ -69,15 +80,8 @@ class FreshCommand extends BaseCommand
      */
     protected function getOptions()
     {
-        $options = parent::getOptions();
-        foreach ($options as &$option) {
-            if ($option[0] === 'seeder') {
-                $option[4] = config('tenancy.db.tenant-seed-class', null);
-            }
-        }
-
-        return array_merge($options, [
+        return [
             $this->addWebsiteOption()
-        ]);
+        ];
     }
 }
