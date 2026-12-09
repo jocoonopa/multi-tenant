@@ -117,6 +117,19 @@ return [
          */
         'cache' => 600,
     ],
+    'session' => [
+        /**
+         * EnsureSessionBelongsToTenant drops an authenticated session that is not
+         * bound to the current website. Sessions created before the binding was
+         * introduced have no website id; this many seconds, counted from the first
+         * request that sees such a session, they are still let through. A session
+         * that is bound to another website is always dropped.
+         *
+         * @info 0 drops unbound sessions immediately.
+         */
+        'unbound-grace-seconds' => 0,
+    ],
+
     'hostname' => [
         /**
          * If you want the multi tenant application to fall back to a default

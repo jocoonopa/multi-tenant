@@ -165,6 +165,66 @@ class EnsureSessionBelongsToTenantTest extends Test
     /**
      * @test
      */
+    public function unbound_session_within_grace_is_kept_and_stamped()
+    {
+        config(['tenancy.session.unbound-grace-seconds' => 3600]);
+
+        $request = $this->requestWithSession([
+            self::LOGIN_KEY => 1,
+        ]);
+
+        $this->runMiddleware($request);
+
+        $this->assertSame(1, $request->session()->get(self::LOGIN_KEY));
+
+        $this->assertIsInt($request->session()->get(EnsureSessionBelongsToTenant::FIRST_SEEN_KEY));
+
+        $this->assertFalse($request->session()->exists(EnsureSessionBelongsToTenant::SESSION_KEY));
+    }
+
+    /**
+     * @test
+     */
+    public function unbound_session_past_grace_is_invalidated()
+    {
+        Log::spy();
+
+        config(['tenancy.session.unbound-grace-seconds' => 3600]);
+
+        $request = $this->requestWithSession([
+            self::LOGIN_KEY => 1,
+            EnsureSessionBelongsToTenant::FIRST_SEEN_KEY => time() - 3601,
+        ]);
+
+        $this->runMiddleware($request);
+
+        $this->assertFalse($request->session()->exists(self::LOGIN_KEY));
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(function ($message, $context) {
+            return $message === 'tenancy.session_tenant_mismatch' && $context['reason'] === 'unbound';
+        });
+    }
+
+    /**
+     * @test
+     */
+    public function grace_does_not_cover_session_bound_to_another_website()
+    {
+        config(['tenancy.session.unbound-grace-seconds' => 3600]);
+
+        $request = $this->requestWithSession([
+            self::LOGIN_KEY => 1,
+            EnsureSessionBelongsToTenant::SESSION_KEY => (string) ($this->website->getKey() + 1000),
+        ]);
+
+        $this->runMiddleware($request);
+
+        $this->assertFalse($request->session()->exists(self::LOGIN_KEY));
+    }
+
+    /**
+     * @test
+     */
     public function guest_session_is_left_alone()
     {
         Log::spy();
