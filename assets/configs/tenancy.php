@@ -121,13 +121,14 @@ return [
         /**
          * EnsureSessionBelongsToTenant drops an authenticated session that is not
          * bound to the current website. Sessions created before the binding was
-         * introduced have no website id; this many seconds, counted from the first
-         * request that sees such a session, they are still let through. A session
-         * that is bound to another website is always dropped.
+         * introduced have no website id; until this moment they are still let
+         * through, so the rollout does not log everyone out at once. A session
+         * bound to another website is always dropped.
          *
-         * @info 0 drops unbound sessions immediately.
+         * @eg '2026-12-13 00:00:00+08:00'
+         * @info null drops unbound sessions immediately.
          */
-        'unbound-grace-seconds' => 0,
+        'allow-unbound-until' => null,
     ],
 
     'hostname' => [

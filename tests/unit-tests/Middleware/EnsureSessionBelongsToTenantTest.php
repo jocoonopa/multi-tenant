@@ -23,6 +23,7 @@ use Illuminate\Auth\GenericUser;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
@@ -165,9 +166,9 @@ class EnsureSessionBelongsToTenantTest extends Test
     /**
      * @test
      */
-    public function unbound_session_within_grace_is_kept_and_stamped()
+    public function unbound_session_before_cutoff_is_kept()
     {
-        config(['tenancy.session.unbound-grace-seconds' => 3600]);
+        config(['tenancy.session.allow-unbound-until' => Carbon::now()->addHour()->toIso8601String()]);
 
         $request = $this->requestWithSession([
             self::LOGIN_KEY => 1,
@@ -177,23 +178,20 @@ class EnsureSessionBelongsToTenantTest extends Test
 
         $this->assertSame(1, $request->session()->get(self::LOGIN_KEY));
 
-        $this->assertIsInt($request->session()->get(EnsureSessionBelongsToTenant::FIRST_SEEN_KEY));
-
         $this->assertFalse($request->session()->exists(EnsureSessionBelongsToTenant::SESSION_KEY));
     }
 
     /**
      * @test
      */
-    public function unbound_session_past_grace_is_invalidated()
+    public function unbound_session_after_cutoff_is_invalidated()
     {
         Log::spy();
 
-        config(['tenancy.session.unbound-grace-seconds' => 3600]);
+        config(['tenancy.session.allow-unbound-until' => Carbon::now()->subSecond()->toIso8601String()]);
 
         $request = $this->requestWithSession([
             self::LOGIN_KEY => 1,
-            EnsureSessionBelongsToTenant::FIRST_SEEN_KEY => time() - 3601,
         ]);
 
         $this->runMiddleware($request);
@@ -208,9 +206,9 @@ class EnsureSessionBelongsToTenantTest extends Test
     /**
      * @test
      */
-    public function grace_does_not_cover_session_bound_to_another_website()
+    public function cutoff_does_not_cover_session_bound_to_another_website()
     {
-        config(['tenancy.session.unbound-grace-seconds' => 3600]);
+        config(['tenancy.session.allow-unbound-until' => Carbon::now()->addHour()->toIso8601String()]);
 
         $request = $this->requestWithSession([
             self::LOGIN_KEY => 1,

@@ -20,6 +20,7 @@ use Closure;
 use Hyn\Tenancy\Environment;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -31,8 +32,8 @@ use Illuminate\Support\Str;
  * read on tenant B. The user id stored in it would then be resolved against
  * tenant B's database. BindsSessionToTenant stores the website id at login; this
  * middleware compares it on every request and invalidates the session when it
- * belongs to another website, or when it is missing and the unbound grace
- * (tenancy.session.unbound-grace-seconds) is zero or has run out.
+ * belongs to another website, or when it is missing and
+ * tenancy.session.allow-unbound-until is unset or has passed.
  *
  * Register it in the web group right after StartSession and before anything
  * that resolves the authenticated user.
@@ -45,8 +46,6 @@ use Illuminate\Support\Str;
 class EnsureSessionBelongsToTenant
 {
     public const SESSION_KEY = 'tenancy_website_id';
-
-    public const FIRST_SEEN_KEY = 'tenancy_unbound_first_seen_at';
 
     public function handle(Request $request, Closure $next)
     {
@@ -63,14 +62,13 @@ class EnsureSessionBelongsToTenant
             return $next($request);
         }
 
-        if (! $session->exists(static::SESSION_KEY) && $this->isWithinUnboundGrace($session)) {
+        if (! $session->exists(static::SESSION_KEY) && $this->allowsUnboundSessions()) {
             return $next($request);
         }
 
         $context = [
             'reason' => $session->exists(static::SESSION_KEY) ? 'other_website' : 'unbound',
             'session_website_id' => $session->get(static::SESSION_KEY),
-            'unbound_first_seen_at' => $session->get(static::FIRST_SEEN_KEY),
             'current_website_id' => $currentWebsiteId,
             'host' => $request->getHost(),
             'path' => $request->path(),
@@ -95,26 +93,19 @@ class EnsureSessionBelongsToTenant
     }
 
     /**
-     * Sessions created before the binding existed carry no website id. With
-     * tenancy.session.unbound-grace-seconds above zero they are let through,
-     * counted from the first request that sees them, until the grace runs out.
-     * Zero (the default) drops them immediately.
+     * Sessions created before the binding existed carry no website id. Until the
+     * moment in tenancy.session.allow-unbound-until they are let through; after
+     * it, or when it is not set (the default), they are dropped.
      */
-    protected function isWithinUnboundGrace(Session $session): bool
+    protected function allowsUnboundSessions(): bool
     {
-        $graceSeconds = (int) config('tenancy.session.unbound-grace-seconds', 0);
+        $until = config('tenancy.session.allow-unbound-until');
 
-        if ($graceSeconds <= 0) {
+        if (empty($until)) {
             return false;
         }
 
-        if (! $session->exists(static::FIRST_SEEN_KEY)) {
-            $session->put(static::FIRST_SEEN_KEY, time());
-
-            return true;
-        }
-
-        return time() - (int) $session->get(static::FIRST_SEEN_KEY) < $graceSeconds;
+        return Carbon::now()->lt(Carbon::parse($until));
     }
 
     protected function hasAuthenticatedUser(Session $session): bool
