@@ -53,6 +53,7 @@ class EventProvider extends ServiceProvider
         Listeners\Filesystem\ActivatesDisk::class,
         // Forces the app url and url generator to use tenant fqdn.
         Listeners\URL\UpdateAppUrl::class,
+        Listeners\Auth\BindsSessionToTenant::class,
     ];
 
     public function boot()
