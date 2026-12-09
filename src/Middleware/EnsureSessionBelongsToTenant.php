@@ -35,6 +35,11 @@ use Illuminate\Support\Str;
  *
  * Register it in the web group right after StartSession and before anything
  * that resolves the authenticated user.
+ *
+ * The session is invalidated and the guards are forgotten before anything is
+ * logged: a log processor that reads the authenticated user would otherwise load
+ * the foreign user into the guard while the session is still intact, and the
+ * guard would keep that user after the session is gone.
  */
 class EnsureSessionBelongsToTenant
 {
@@ -55,15 +60,19 @@ class EnsureSessionBelongsToTenant
             return $next($request);
         }
 
-        Log::warning('tenancy.session_tenant_mismatch', [
+        $context = [
             'reason' => $session->exists(static::SESSION_KEY) ? 'other_website' : 'unbound',
             'session_website_id' => $session->get(static::SESSION_KEY),
             'current_website_id' => $currentWebsiteId,
             'host' => $request->getHost(),
             'path' => $request->path(),
-        ]);
+        ];
 
         $session->invalidate();
+
+        app('auth')->forgetGuards();
+
+        Log::warning('tenancy.session_tenant_mismatch', $context);
 
         return $next($request);
     }

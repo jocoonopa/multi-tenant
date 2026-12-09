@@ -23,6 +23,7 @@ use Illuminate\Auth\GenericUser;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
 class EnsureSessionBelongsToTenantTest extends Test
@@ -120,6 +121,25 @@ class EnsureSessionBelongsToTenantTest extends Test
         Log::shouldHaveReceived('warning')->once()->withArgs(function ($message, $context) {
             return $message === 'tenancy.session_tenant_mismatch' && $context['reason'] === 'other_website';
         });
+    }
+
+    /**
+     * @test
+     */
+    public function user_resolved_before_invalidation_is_not_kept()
+    {
+        $request = $this->requestWithSession([
+            self::LOGIN_KEY => 1,
+            EnsureSessionBelongsToTenant::SESSION_KEY => (string) ($this->website->getKey() + 1000),
+        ]);
+
+        Auth::guard()->setUser(new GenericUser(['id' => 1]));
+
+        $this->app->instance('request', $request);
+
+        $this->runMiddleware($request);
+
+        $this->assertNull(Auth::guard()->user());
     }
 
     /**
